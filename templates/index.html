@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Broadcast</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body {
+            background-color: #000;
+            color: #fff;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            font-family: sans-serif;
+        }
+
+        #current-image {
+            max-width: 100%;
+            max-height: 100vh;
+            object-fit: contain;
+        }
+
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 10px;
+            display: none;
+            /* Hidden by default */
+            z-index: 100;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 0 5px;
+            cursor: pointer;
+            background: #6200ea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background: #3700b3;
+        }
+
+        #waiting-message {
+            display: none;
+            font-size: 24px;
+            color: #888;
+        }
+    </style>
+</head>
+
+<body>
+
+    <img id="current-image" src="" alt="Slideshow">
+    <div id="waiting-message">Waiting for photos...</div>
+
+    <!-- Admin Controls (Only visible to Host) -->
+    <div id="controls">
+        <button onclick="sendCommand('prev')">Prev</button>
+        <button onclick="sendCommand('start')">Play</button>
+        <button onclick="sendCommand('stop')">Pause</button>
+        <button onclick="sendCommand('next')">Next</button>
+        <span style="margin-left: 10px">Admin Controls</span>
+    </div>
+
+    <script>
+        const socket = io();
+        const imgElement = document.getElementById('current-image');
+        const waitingMsg = document.getElementById('waiting-message');
+
+        // Check if we are the host (localhost) OR if "?admin=true" is in the URL
+        const urlParams = new URLSearchParams(window.location.search);
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || urlParams.has('admin')) {
+            document.getElementById('controls').style.display = 'block';
+        }
+
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+        socket.on('update_image', (data) => {
+            if (data.image) {
+                // Determine full URL
+                imgElement.src = "/photos/" + data.image;
+                imgElement.style.display = 'block';
+                waitingMsg.style.display = 'none';
+            } else {
+                imgElement.style.display = 'none';
+                waitingMsg.style.display = 'block';
+            }
+        });
+
+        function sendCommand(cmd) {
+            socket.emit('admin_command', { command: cmd });
+        }
+
+        // Key controls for Admin
+        if (document.getElementById('controls').style.display === 'block') {
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight') sendCommand('next');
+                if (e.key === 'ArrowLeft') sendCommand('prev');
+                if (e.key === ' ') sendCommand('start'); // Space to play
+            });
+        }
+    </script>
+</body>
+
+</html>
